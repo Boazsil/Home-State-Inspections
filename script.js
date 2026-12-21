@@ -103,4 +103,46 @@ document.addEventListener('DOMContentLoaded', function () {
     var landed = revealTarget(window.location.hash);
     if (landed) landed.scrollIntoView();
   }
+
+  // Conversion tracking.
+  //
+  // Everything is pushed into the dataLayer and picked up by Tag Manager, which is
+  // what actually sends the event on to Analytics. Nothing is sent from here directly,
+  // so if Tag Manager is ever removed this degrades to doing nothing at all.
+  //
+  // Analytics sends these with sendBeacon, which survives the page unloading, so a
+  // click that navigates away still gets counted.
+  function track(payload) {
+    window.dataLayer = window.dataLayer || [];
+    payload.page_path = window.location.pathname;
+    window.dataLayer.push(payload);
+  }
+
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!link) return;
+    var href = link.getAttribute('href') || '';
+    var label = (link.textContent || '').replace(/\s+/g, ' ').trim();
+
+    if (href.indexOf('tel:') === 0) {
+      track({ event: 'phone_click', link_url: href, link_text: label });
+      return;
+    }
+
+    // The outside scheduler. Booking a slot there is the conversion, so it counts
+    // the same as sending the quote form. The "Get a Free Quote" buttons are not
+    // counted here: they only move the visitor to contact.html, and counting a page
+    // change as a submission would inflate the number badly. The real submission on
+    // that page is caught below.
+    if (href.indexOf('goisn.net') > -1) {
+      track({ event: 'form_submit', link_url: href, link_text: label });
+    }
+  });
+
+  var quoteForm = document.getElementById('quote-form');
+  if (quoteForm) {
+    quoteForm.addEventListener('submit', function () {
+      track({ event: 'form_submit', form_id: 'quote-form' });
+    });
+  }
 });
