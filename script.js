@@ -106,16 +106,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Conversion tracking.
   //
-  // Everything is pushed into the dataLayer and picked up by Tag Manager, which is
-  // what actually sends the event on to Analytics. Nothing is sent from here directly,
-  // so if Tag Manager is ever removed this degrades to doing nothing at all.
+  // This site does NOT have an editable Tag Manager container. The GTM-TVVBFK6N id
+  // in the page header belongs to the Google tag that Analytics generated for the
+  // G-1J1RS6ZVJ2 property: it is configured from Analytics, not from
+  // tagmanager.google.com, and it holds no custom tags or triggers. So pushing a
+  // named event into the dataLayer would land nowhere, because nothing is listening
+  // for it.
+  //
+  // gtag('event', ...) does reach Analytics. Verified against the live site: the
+  // call produces a request to google-analytics.com carrying en=phone_click and
+  // tid=G-1J1RS6ZVJ2.
+  //
+  // The dataLayer branch below is only a fallback for a future setup that has a real
+  // Tag Manager container and no Google tag. The two are mutually exclusive, so an
+  // event can never be counted twice.
   //
   // Analytics sends these with sendBeacon, which survives the page unloading, so a
-  // click that navigates away still gets counted.
-  function track(payload) {
+  // click that navigates away still gets counted. It also batches them, so a hit can
+  // take a few seconds to leave the browser.
+  function track(name, params) {
+    params = params || {};
+    params.page_path = window.location.pathname;
+
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', name, params);
+      return;
+    }
+
     window.dataLayer = window.dataLayer || [];
-    payload.page_path = window.location.pathname;
-    window.dataLayer.push(payload);
+    params.event = name;
+    window.dataLayer.push(params);
   }
 
   document.addEventListener('click', function (e) {
@@ -125,7 +145,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var label = (link.textContent || '').replace(/\s+/g, ' ').trim();
 
     if (href.indexOf('tel:') === 0) {
-      track({ event: 'phone_click', link_url: href, link_text: label });
+      track('phone_click', { link_url: href, link_text: label });
       return;
     }
 
@@ -135,14 +155,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // change as a submission would inflate the number badly. The real submission on
     // that page is caught below.
     if (href.indexOf('goisn.net') > -1) {
-      track({ event: 'form_submit', link_url: href, link_text: label });
+      track('form_submit', { link_url: href, link_text: label });
     }
   });
 
   var quoteForm = document.getElementById('quote-form');
   if (quoteForm) {
     quoteForm.addEventListener('submit', function () {
-      track({ event: 'form_submit', form_id: 'quote-form' });
+      track('form_submit', { form_id: 'quote-form' });
     });
   }
 });
